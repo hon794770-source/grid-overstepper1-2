@@ -1,0 +1,785 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Grid Overstepper 1</title>
+<style>
+:root{
+  --ink:#172033;--muted:#65728a;--line:#556170;--blue:#4389ff;--blue-dark:#2267dd;
+  --red:#ef6f7a;--panel:#ffffffee;--soft:#f4f7fb;--shadow:#23364d1a;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;font-family:Inter,system-ui,-apple-system,"Segoe UI","Yu Gothic UI","Hiragino Kaku Gothic ProN",sans-serif;color:var(--ink)}
+body{
+  background:
+    radial-gradient(circle at 12% 8%,#d9e9ff 0 0,transparent 26%),
+    radial-gradient(circle at 88% 12%,#f2ddff 0 0,transparent 24%),
+    linear-gradient(180deg,#f9fbff,#edf3f9 65%,#e9f0f7);
+  overflow-x:hidden;
+}
+body::before{
+  content:"";position:fixed;inset:0;pointer-events:none;opacity:.22;
+  background-image:linear-gradient(#8eb5ea22 1px,transparent 1px),linear-gradient(90deg,#8eb5ea22 1px,transparent 1px);
+  background-size:38px 38px;
+}
+button{font:inherit}
+.screen{display:none;min-height:100vh;padding:20px;position:relative}
+.screen.active{display:block}
+.shell{max-width:1120px;margin:0 auto;position:relative}
+.card{
+  background:linear-gradient(180deg,#ffffffee,#fbfdffee);
+  backdrop-filter:blur(8px);
+  border:1px solid #dbe3ed;border-radius:22px;
+  box-shadow:0 14px 36px var(--shadow);
+}
+.title-tools{display:flex;justify-content:flex-end;gap:8px;max-width:920px;margin:0 auto 8px}
+.pill{
+  border:1px solid #cfd9e7;background:#ffffffd9;border-radius:999px;padding:8px 13px;
+  cursor:pointer;font-weight:700;color:#44506a;box-shadow:0 4px 12px #25364d10;
+}
+.pill:hover{background:#fff;border-color:#aabbd2}
+.hero{text-align:center;margin:2px auto 20px}
+.logo-mark{display:flex;justify-content:center;gap:6px;margin-bottom:9px}
+.logo-mark span{width:16px;height:16px;border-radius:4px;background:linear-gradient(135deg,#5799ff,#7c63ef);box-shadow:0 5px 12px #4d7cf040}
+.logo-mark span:nth-child(2){transform:translateY(7px);background:linear-gradient(135deg,#ef7180,#f5a45d)}
+.logo-mark span:nth-child(3){background:linear-gradient(135deg,#57c38c,#55a6d9)}
+.hero h1{
+  font-size:clamp(38px,6vw,68px);line-height:1;margin:0;letter-spacing:.045em;font-weight:900;
+  background:linear-gradient(90deg,#2477eb,#745ae8,#eb667a);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  text-shadow:0 10px 30px #6f78ee22;
+}
+.hero p{margin:10px 0 0;color:#66758d;font-weight:600;letter-spacing:.02em}
+.rules{padding:17px 18px;margin:0 auto 20px;max-width:920px}
+.rules h2{font-size:18px;margin:0 0 11px}
+.rulegrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.rule{
+  background:linear-gradient(180deg,#f9fbfe,#f3f7fb);border:1px solid #e1e8f1;
+  border-radius:14px;padding:11px 13px;font-size:14px;line-height:1.52;
+}
+.rule b{display:block;margin-bottom:3px;color:#28364f}
+.stage-grid{display:grid;grid-template-columns:repeat(5,minmax(70px,1fr));gap:11px;max-width:740px;margin:0 auto}
+.stage-btn{
+  height:72px;border-radius:17px;background:linear-gradient(180deg,#fff,#f4f8fd);
+  box-shadow:0 7px 18px #23364d18;border:1px solid #d8e2ee;
+  font-weight:900;font-size:21px;cursor:pointer;position:relative;
+  transition:.16s transform,.16s box-shadow,.16s border-color;
+}
+.stage-btn:hover:not(:disabled){transform:translateY(-3px) scale(1.02);border-color:#84b5f4;box-shadow:0 12px 25px #2f80ed25}
+.stage-btn.cleared{background:linear-gradient(180deg,#f5fff9,#eaf9f0);border-color:#b9dfc6}
+.stage-btn.cleared::after{content:"✓";position:absolute;right:8px;top:5px;color:#2a9d62;font-size:16px}
+.stage-btn:disabled{background:#e9eef4;color:#a6afbb;cursor:not-allowed;box-shadow:none}
+.stage-btn:disabled::before{content:"🔒";display:block;font-size:15px}
+.progress-actions{text-align:center;margin-top:17px}
+.linkbtn{border:0;background:transparent;color:#6a7788;text-decoration:underline;cursor:pointer;padding:8px}
+.game-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.game-title-wrap{display:flex;align-items:center;gap:10px}
+.stage-badge{
+  width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#4f91f6,#745be8);
+  color:#fff;display:grid;place-items:center;font-weight:900;box-shadow:0 8px 20px #477aeb35
+}
+.game-top h2{margin:0;font-size:25px}
+.top-actions{display:flex;gap:8px;flex-wrap:wrap}
+.smallbtn{
+  border:1px solid #ccd6e2;background:#fff;border-radius:11px;padding:9px 13px;
+  cursor:pointer;font-weight:700;color:#44506a;box-shadow:0 4px 12px #25364d0d
+}
+.smallbtn:hover{background:#f5f8fc}
+.smallbtn:disabled{opacity:.45;cursor:not-allowed}
+.game-layout{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:17px;align-items:start}
+.board-card{
+  padding:16px;display:flex;justify-content:center;align-items:center;min-height:300px;
+  background:linear-gradient(135deg,#ffffffee,#f5f9ffee);
+}
+#board{
+  display:grid;width:min(72vw,72vh,760px);aspect-ratio:1;border:3px solid #475366;
+  border-radius:10px;overflow:hidden;background:#f8fafc;
+  box-shadow:0 16px 38px #1d2c431b,0 0 0 7px #ffffffaa;
+}
+.cell{
+  position:relative;border:1px solid #77808b;background:linear-gradient(135deg,#f8f9fa,#eef1f4);
+  display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;
+}
+.cell:nth-child(odd){background:linear-gradient(135deg,#f8fafc,#edf1f5)}
+.goal::after{content:"";position:absolute;inset:12%;border:3px dashed #ff5b64;border-radius:17%;pointer-events:none;filter:drop-shadow(0 2px 4px #ff5b6422);z-index:6}
+.block{
+  position:absolute;inset:9%;border:3px solid #555;border-radius:17%;display:flex;align-items:center;justify-content:center;
+  font-weight:900;font-size:clamp(13px,2.3vw,34px);background:#e8e8e8;z-index:2;user-select:none;cursor:pointer;
+  box-shadow:inset 0 2px 0 #ffffff88,0 4px 8px #25364d22;transition:.12s transform,.12s outline;
+}
+.block:hover:not(.fixed):not(.cracked){transform:translateY(-1px)}
+.block.normal{background:linear-gradient(145deg,#f6f7f8,#dfe4e9)}
+.block.red{background:linear-gradient(145deg,#ff8d94,#e66570);border-color:#6a4f53;color:#241a1b}
+.block.green{background:#70c99a}.block.blue{background:#78a8ed}.block.yellow{background:#e8cd68}
+.block.fixed{
+  background:repeating-linear-gradient(135deg,#777 0 8px,#666 8px 16px);
+  border-color:#444;cursor:default;box-shadow:inset 0 2px 0 #ffffff25,0 4px 8px #25364d22
+}
+.block.selected{outline:4px solid var(--blue);outline-offset:2px;transform:scale(.96)}
+.block.cracked{
+  background:linear-gradient(145deg,#f0f0f0,#cacaca);border-color:#5b5b5b;cursor:default;
+  color:#3f3f3f;text-shadow:0 2px 0 #fff8;box-shadow:inset 0 2px 0 #fff8,0 4px 8px #25364d22;
+}
+.crack-x{
+  font-size:clamp(18px,3.6vw,48px);font-weight:1000;line-height:1;transform:rotate(-4deg);
+}
+.legal-dot{
+  position:absolute;width:18%;aspect-ratio:1;border-radius:50%;background:#2f80ed;
+  box-shadow:0 0 0 3px #ffffffcf,0 0 13px #2f80ed88;z-index:4;pointer-events:none;
+  animation:pulse 1s ease-in-out infinite alternate;
+}
+@keyframes pulse{from{transform:scale(.85);opacity:.75}to{transform:scale(1.08);opacity:1}}
+.side{padding:15px}
+.side h3{margin:0 0 8px;font-size:17px}
+.side p,.side li{font-size:14px;line-height:1.55}
+.tip{border-left:4px solid #2f80ed;background:#eff6ff;padding:10px 12px;border-radius:11px;margin-bottom:10px}
+.tip.cracktip{border-left-color:#555;background:#f4f4f4}
+.legend{display:flex;gap:8px;align-items:center;margin:9px 0;font-size:13px}
+.mini{width:31px;height:31px;border:2px solid #555;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-weight:800;background:#eee;position:relative;overflow:hidden}
+.mini.red{background:#f27f83}.mini.fixed{background:repeating-linear-gradient(135deg,#777 0 5px,#686868 5px 10px)}
+.mini.cracked{font-size:23px;background:#ddd}
+.message{margin-top:10px;color:var(--muted);font-size:13px;min-height:20px}
+.overlay{position:fixed;inset:0;background:#1f29378f;display:none;align-items:center;justify-content:center;padding:20px;z-index:20;backdrop-filter:blur(5px)}
+.overlay.show{display:flex}
+.modal{width:min(450px,100%);background:#fff;border-radius:22px;padding:26px;text-align:center;box-shadow:0 24px 80px #0005;border:1px solid #e0e5eb}
+.modal .clear-icon{font-size:44px;margin-bottom:4px}
+.modal h2{margin:0 0 8px;font-size:29px}.modal p{color:#667085}
+.modal-actions{display:flex;justify-content:center;gap:10px;margin-top:18px;flex-wrap:wrap}
+.primary{border:0;background:linear-gradient(135deg,#3587f5,#6a62ea);color:#fff;border-radius:12px;padding:11px 18px;font-weight:800;cursor:pointer;box-shadow:0 8px 18px #3d75e436}
+.secondary{border:1px solid #cfd8e3;background:#fff;border-radius:12px;padding:11px 18px;font-weight:800;cursor:pointer}
+#completeScreen{display:none;min-height:100vh;align-items:center;justify-content:center;text-align:center;padding:24px}
+#completeScreen.active{display:flex}
+.complete-box{max-width:640px;padding:42px;background:linear-gradient(145deg,#fff,#f5f8ff)}
+.complete-box .trophy{font-size:70px}
+.complete-box h1{font-size:clamp(32px,6vw,56px);margin:4px 0 12px;background:linear-gradient(90deg,#2477eb,#745ae8,#eb667a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.complete-box p{font-size:18px;line-height:1.7;color:#596579}
+@media(max-width:850px){
+ .game-layout{grid-template-columns:1fr}.side{order:-1}#board{width:min(94vw,70vh)}.rulegrid{grid-template-columns:1fr}
+}
+@media(max-width:560px){
+ .screen{padding:10px}.stage-grid{grid-template-columns:repeat(5,1fr);gap:6px}.stage-btn{height:57px;font-size:17px;border-radius:11px}
+ .game-top{align-items:flex-start}.game-top h2{font-size:20px}.title-tools{padding-top:4px}
+}
+@media(prefers-reduced-motion:reduce){.legal-dot{animation:none}.stage-btn,.block{transition:none}}
+
+.move-counter{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-width:108px;padding:10px 14px;border-radius:14px;
+  background:rgba(255,255,255,.78);border:1px solid rgba(94,110,170,.18);
+  font-weight:800;color:#26324f;box-shadow:0 6px 18px rgba(69,84,132,.08)
+}
+.stage-btn{position:relative}
+.star-note{
+  margin:14px auto 0;max-width:780px;padding:12px 16px;border-radius:14px;
+  background:rgba(255,255,255,.72);border:1px solid rgba(94,110,170,.14);
+  color:#4a5574;font-size:14px;line-height:1.65;text-align:left
+}
+
+body{background:radial-gradient(ellipse at top left,#d6fff7,transparent 65%),linear-gradient(125deg,#e1ecff,#efe3ff);min-height:100vh}
+h1{letter-spacing:-.04em;color:#4238aa}
+.stage-btn:not(:disabled),.primary{background:linear-gradient(130deg,#5143bf,#176fb8);color:white}
+.stage-btn.cleared{background:#087964}
+.goal:after{border-color:var(--goal)}
+.block.gain{container-type:size;flex-direction:column;line-height:1;background-image:repeating-linear-gradient(135deg,#ffffff38 0 4px,#29246111 4px 8px)}
+.block.gain:after{content:"＋1";font-size:29cqh}
+.cell{container-type:inline-size}.cell .gain{font-size:32cqw}
+#hint,#starNote{color:#45358e;background:#eeeaff;padding:12px;border-radius:12px;line-height:1.65}
+.show .modal{animation:pop .55s both;box-shadow:0 0 70px #89faff;border:3px solid #fff}
+@keyframes pop{0%{transform:scale(.4) rotate(-9deg)}65%{transform:scale(1.09)}100%{transform:scale(1)}}
+#completeScreen{background:radial-gradient(ellipse at center,#6e39bc,#25185b 62%,#0d0b29);position:relative;overflow:hidden;isolation:isolate}
+#completeScreen:before{content:"";position:absolute;inset:-150vmax;background:repeating-conic-gradient(#fff1 0deg 7deg,transparent 7deg 18deg);animation:rays 42s linear infinite;z-index:-1}
+@keyframes rays{to{transform:rotate(360deg)}}
+#completeScreen .complete-box{background:#211649ed;border:3px solid #ffdb73;box-shadow:0 0 0 7px #ffffff20,0 0 65px #fdac5088;animation:pop .75s both;padding:clamp(16px,5vw,48px);width:min(96%,770px);max-width:770px}
+#completeTitle,#victory{font-weight:1000;letter-spacing:.02em;text-align:center;line-height:1.35}
+#completeTitle{font-size:clamp(25px,7vw,84px);background:linear-gradient(#fffde8 12%,#ffcf48 53%,#fff3ae 63%,#ee9511);background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 4px 0 #8b4017)}
+#completeText{color:white;font-weight:700;font-size:clamp(16px,2vw,23px);text-wrap:balance}
+#victory,#completeTitleBtn{color:#4b2468;background:linear-gradient(110deg,#e99326,#ffdf61,#fffbd4,#ffc337,#fffddd,#e99326);background-size:220% 100%;animation:gold 3s ease-in-out infinite alternate;border:2px solid #fff7c4;box-shadow:0 4px 0 #c27a1a,0 5px 24px #ffbf5280}
+#victory{font-size:clamp(22px,4vw,40px);margin:16px auto;border-radius:18px;max-width:480px;transform:none}
+@keyframes gold{to{background-position:100% 0}}
+@media(prefers-reduced-motion:reduce){*,*::before{animation:none!important}}
+ .board-card{flex-direction:column;gap:12px;padding:12px;min-width:0}
+#board{width:min(100%,72vh,760px);flex:none}
+.tools{display:flex;justify-content:center;gap:7px;flex-wrap:wrap}
+.tools button{padding:10px clamp(6px,1.3vw,18px);font-size:clamp(12px,2.9vw,16px)}
+.cell .block{font-size:53cqw;line-height:1;font-variant-numeric:tabular-nums;border-width:clamp(1px,4cqw,3px)}
+.cell .block.gain{font-size:40cqw}
+.cell .block.wide{font-size:33cqw}
+.cell .block.gain:after{font-size:34cqh;line-height:1}
+.cell .crack-x{font-size:52cqw}
+#peek[aria-pressed=true]{background:#4931aa;color:white}
+#board[inert]{outline:4px solid #7155d7}
+@media(max-width:900px){.game-layout{grid-template-columns:minmax(0,1fr)}.game-layout .side{order:1}.game-top{flex-wrap:wrap}.board-card{padding:8px}}
+html{overflow-anchor:none}
+.block.gain.red{background-color:#ff797e}
+.block.gain.blue{background-color:#75afff}
+.block.gain.green{background-color:#6bd49d}
+.block.gain.yellow{background-color:#ffda62}
+#stageGrid .stage-btn.cleared{background:linear-gradient(135deg,#047967,#155e93);color:white}
+.stage-btn.cleared:after{color:#fff8bb}
+html[data-part="2"] #stageGrid .stage-btn{border:2px solid #ffdd87;background:linear-gradient(130deg,hsl(var(--h) 65% 43%),hsl(calc(var(--h) + 36) 70% 33%));box-shadow:0 4px 0 #48306533,0 3px 14px #ffbb4c55}
+.stage-btn:nth-child(5n+1){--h:321}.stage-btn:nth-child(5n+2){--h:269}.stage-btn:nth-child(5n+3){--h:226}.stage-btn:nth-child(5n+4){--h:189}.stage-btn:nth-child(5n){--h:157}
+html[data-part="2"] body{background:radial-gradient(ellipse at top,#fff6c5,transparent 65%),linear-gradient(115deg,#ffcde3,#decdff,#acf4ea)}
+#clearOverlay{background:radial-gradient(circle,#6335a378,#181244cc)}
+#clearOverlay .modal{position:relative;overflow:hidden;border:2px solid #ffe2a0;background:radial-gradient(ellipse at top,#553295,#17163c 78%);color:white;box-shadow:0 0 55px #b593ff88;max-height:94dvh;overflow-y:auto}
+.modal #clearTitle{color:#ffde83;font-size:clamp(22px,5vw,33px);margin-top:10px}
+.modal #clearText{color:#ece7ff}
+#scoreLine{letter-spacing:.14em;font-weight:800;color:#a2efff}
+.modal .clear-icon{color:#ffda73;text-shadow:0 0 26px #ffba40;font-size:58px;line-height:1.25}
+.show .clear-icon{animation:starIn .85s both}
+.show #clearTitle{animation:rise .5s .2s both}
+#nextBtn{background:linear-gradient(110deg,#ffb840,#fff2b2,#ffc357);color:#38215c}
+@keyframes starIn{from{transform:scale(0) rotate(-200deg)}70%{transform:scale(1.32) rotate(10deg)}}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+@media(max-width:900px){.game-layout .side{order:1}#board{width:min(100%,74svh)}.game-top{margin-bottom:6px}.board-card{min-height:0}}
+#portal{display:block;margin:0 auto 18px;padding:14px 24px;width:min(100%,515px);border:1px solid #fafaff;border-radius:16px;color:white;background:linear-gradient(115deg,#4338a5,#196abb 65%,#007f87);box-shadow:0 6px 18px #2743a433;font-size:clamp(15px,3vw,20px);font-weight:800;cursor:pointer;white-space:pre-line}
+#portal:disabled{color:#465575;background:#e0e7f5;cursor:not-allowed;font-size:16px}
+#portal[hidden]{display:none}
+html[data-part="1"] body{background:linear-gradient(145deg,#e3f3ff,#f6faff 58%,#d9e8ff)}
+html[data-part="1"] #nameplate{color:#2352a2}
+html[data-part="1"] #stageGrid .stage-btn:not(:disabled){background:linear-gradient(135deg,#287ad5,#344cb5)}
+html[data-part="1"] #stageGrid .stage-btn.cleared{background:linear-gradient(135deg,#117575,#1061a8)}
+html[data-part="1"] #victory,html[data-part="1"] #starNote,html[data-part="1"] #hint,html[data-part="1"] .clear-icon{display:none}
+html[data-part="1"] #clearOverlay{background:#172c5077}
+html[data-part="1"] #clearOverlay .modal,html[data-part="1"] #completeScreen .complete-box{background:white;border:2px solid #aaceff;box-shadow:0 18px 65px #0a326344;animation:none}
+html[data-part="1"] :is(#clearTitle,#scoreLine,#clearText,#completeText){color:#253f75;animation:none}
+html[data-part="1"] #completeScreen{background:linear-gradient(150deg,#c8e2ff,#f8fbff)}
+html[data-part="1"] #completeScreen:before{display:none}
+html[data-part="1"] #completeTitle{font-size:clamp(24px,5vw,40px);color:#154ba8;-webkit-text-fill-color:currentColor;background:none;filter:none}
+html[data-part="1"] :is(#nextBtn,#completeTitleBtn){background:#2860c1;color:white;border:none;animation:none;box-shadow:none}
+#completeText{white-space:pre-line}
+
+html[data-part="2"] #stageGrid .stage-btn{color:white}
+html[data-part="2"] #stageGrid .stage-btn:disabled{opacity:.75;filter:saturate(.72);border-color:#ffffff90}
+html[data-part="2"] #stageGrid .stage-btn:not(:disabled):not(.cleared){outline:3px solid #54248e;outline-offset:2px}
+html[data-part="2"] #stageGrid .stage-btn.cleared:after{color:#fff7ac}
+html[data-part="2"] #stageGrid[data-win=yes] .stage-btn{background:linear-gradient(115deg,hsl(var(--h) 83% 37%),hsl(calc(var(--h) + 43) 84% 45%),#ffffffb5,hsl(var(--h) 91% 38%)) 0 0/320% 100%;animation:prism 6s ease-in-out infinite alternate;box-shadow:0 3px 0 #b37616,0 0 14px #ffcf52;text-shadow:0 1px 4px #150040}
+html[data-part="2"]:has(#stageGrid[data-win=yes]) body{background:radial-gradient(ellipse at top,#fff7cc,transparent 60%),linear-gradient(125deg,#ffaec9,#ccb6ff,#8ce7ff,#ffe79b);background-size:170% 150%;animation:prism 12s ease-in-out infinite alternate}
+html[data-part="2"] #victory{box-shadow:0 0 0 4px #fff9,0 4px 0 5px #bb741a,0 0 38px #ffb421}
+@keyframes prism{to{background-position:100% 50%}}
+html[data-part="2"] #completeScreen{background:radial-gradient(ellipse,#fff6b6 0%,#eb9c38 19%,#ae3684 41%,#421779 64%,#090e34 90%);min-height:100svh}
+html[data-part="2"] #completeScreen:before{background:repeating-conic-gradient(#ffef9b40 0deg 3deg,transparent 4deg 12deg);animation-duration:32s}
+html[data-part="2"] #completeScreen .complete-box{position:relative;z-index:2;border:4px solid transparent;background:radial-gradient(ellipse at top,#51236b,#170e3b 74%) padding-box,linear-gradient(115deg,#ffbe33,#fffbd2,#e88309,#fff,#ffc64a) border-box;box-shadow:0 0 0 6px #fff3b34a,0 0 35px #fff797,0 0 90px #ffba39,inset 0 0 38px #ffbd502d}
+html[data-part="2"] #completeTitle{background:linear-gradient(115deg,#ffa811 5%,#fffbc0 20%,#ffc332 35%,white 46%,#fff5a1 55%,#ffbb22 70%,#fff7c3 95%) 0 50%/230% 100%;background-clip:text;-webkit-background-clip:text;animation:prism 2.8s ease infinite alternate;filter:drop-shadow(0 4px 0 #aa4d06) drop-shadow(0 0 12px #ffcd5477);font-size:clamp(23px,7vw,82px)}
+html[data-part="2"] .trophy{filter:drop-shadow(0 0 21px #ffbb37);animation:floatCup 3s ease-in-out infinite alternate}
+html[data-part="2"] .trophy:before,html[data-part="2"] .trophy:after{content:"✦";font-size:.44em;color:#fff7a2;vertical-align:middle;margin:0 .45em}
+@keyframes floatCup{to{transform:translateY(-9px) scale(1.08)}}
+#sky[hidden]{display:none!important}#sky{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<section id="titleScreen" class="screen active">
+ <div class="shell">
+  <div class="title-tools">
+   <button id="langBtn" class="pill">Language: 日本語</button>
+   <button id="soundBtnTitle" class="pill">♪ SOUND ON</button>
+  </div>
+  <div class="hero">
+   <div class="logo-mark"><span></span><span></span><span></span></div>
+   <h1 id="nameplate">Grid Overstepper 1</h1>
+   <p id="subtitle">STAGE 26 – 50   /   全25面</p>
+  </div>
+  <button id="portal" hidden></button><div class="rules card">
+   <h2 id="rulesTitle">ルール</h2>
+   <div class="rulegrid">
+    <div class="rule" id="rule1"></div>
+    <div class="rule" id="rule2"></div>
+    <div class="rule" id="rule3"></div>
+    <div class="rule" id="rule4"></div>
+    <div class="rule" id="rule5"></div>
+    <div class="rule" id="rule6"></div>
+   </div>
+  </div>
+  <div id="victory" hidden>✦　CLEAR!　✦</div><div id="stageGrid" class="stage-grid"></div>
+  <div id="starNote" class="star-note"></div>
+  <div style="margin:18px auto;text-align:center;background:#ffffffdb;padding:14px;border-radius:15px;color:#233957"><strong id="saveInfo" role="status"></strong></div><div class="progress-actions"><button id="resetProgress" class="linkbtn"></button></div>
+  <footer lang="ja" style="max-width:780px;margin:22px auto 8px;padding:14px 16px;border-top:1px solid #45527538;font-size:14px;line-height:1.8;text-align:left;color:#34405a;background:#ffffffad;border-radius:10px">本作品では、プログラミングやグラフィックにAI（ChatGPT）を使用しています。一方、ゲームの基本構想、各ステージの設計・制作、ギミックの考案については、すべて作者自身が行っています。</footer>
+ </div>
+</section>
+
+<section id="gameScreen" class="screen">
+ <div class="shell">
+  <div class="game-top">
+   <div class="game-title-wrap"><div class="stage-badge" id="stageBadge">1</div><h2 id="stageTitle">ステージ1</h2></div>
+   <div class="top-actions">
+    <div id="moveCounter" class="move-counter"></div>
+    
+    <button id="soundBtnGame" class="smallbtn">♪</button>
+    <button id="titleBtn" class="smallbtn"></button>
+   </div>
+  </div>
+  <div class="game-layout">
+   <div class="board-card card"><div id="board"></div><div class="tools"><button id="undoBtn" class="smallbtn"></button>
+    <button id="restartBtn" class="smallbtn"></button><button class="smallbtn" id="peek"></button></div></div>
+   <aside class="side card">
+    <div id="stage5Help" style="display:none">
+     <h3 id="stage5Title"></h3>
+     <div class="tip" id="stage5Tip1"></div>
+     <div class="tip cracktip" id="stage5Tip2"></div>
+    </div>
+    <h3 id="howTitle"></h3>
+    <p id="how1"></p>
+    <p id="how2"></p>
+    <div class="legend"><span class="mini red">1</span><span id="legendRed"></span></div>
+    <div class="legend"><span class="mini fixed"></span><span id="legendFixed"></span></div>
+    <div class="legend"><span class="mini cracked">×</span><span id="legendCracked"></span></div><div id="hint" class="star-note"></div>
+    <div class="message" id="message"></div>
+   </aside>
+  </div>
+ </div>
+</section>
+
+<section id="completeScreen"><canvas id="sky"></canvas>
+ <div class="complete-box card">
+   <div class="trophy">🏆</div>
+   <h1 id="completeTitle"></h1>
+   <p id="completeText"></p><div id="endInfo" style="background:#eef6ff;color:#1f3559;padding:9px;border-radius:10px;margin:12px auto;font-size:14px"></div>
+   <button id="completeTitleBtn" class="primary"></button>
+ </div>
+</section>
+
+<div id="clearOverlay" class="overlay">
+ <div class="modal">
+  <div class="clear-icon">✦</div>
+  <div id="scoreLine"></div><h2 id="clearTitle"></h2>
+  <p id="clearText"></p><div id="clearInfo" style="background:#eef6ff;color:#1f3559;padding:9px;border-radius:10px;margin:12px auto;font-size:14px"></div>
+  <div class="modal-actions">
+   <button id="clearTitleBtn" class="secondary"></button>
+   <button id="nextBtn" class="primary"></button>
+  </div>
+ </div>
+</div>
+
+<script type="application/json" id="pack">[{"number":1,"size":5,"cells":[{"goal":null,"block":null},{"goal":null,"block":null},{"goal":"red","block":null},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":{"kind":"red","num":1}},{"goal":null,"block":null},{"goal":null,"block":null}]},{"number":2,"size":5,"cells":[{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":{"kind":"fixed"}},{"goal":"red","block":null},{"goal":null,"block":null},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"normal","num":2}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":null},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"red","num":1}},{"goal":null,"block":{"kind":"normal","num":3}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}}]},{"number":3,"size":5,"cells":[{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"red","num":3},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":"red"}]},{"number":4,"size":5,"cells":[{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed","num":2},"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":{"kind":"fixed","num":1},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed","num":2},"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"red","num":2},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":"red"},{"block":null,"goal":null}]},{"number":5,"size":7,"cells":[{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":"red"},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"red","num":1},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null}]},{"number":6,"size":6,"cells":[{"block":{"kind":"normal","num":3},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"red","num":3},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":4},"goal":"red"},{"block":null,"goal":null}]},{"number":7,"size":5,"cells":[{"goal":null,"block":null},{"goal":null,"block":null},{"goal":"red","block":{"kind":"normal","num":2}},{"goal":null,"block":{"kind":"normal","num":1}},{"goal":null,"block":null},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":null},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":null},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"normal","num":3}},{"goal":null,"block":{"kind":"red","num":1}},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":null}]},{"number":8,"size":7,"cells":[{"block":null,"goal":"red"},{"block":null,"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed","num":3},"goal":null},{"block":{"kind":"fixed","num":3},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed","num":1},"goal":null},{"block":{"kind":"fixed","num":1},"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed","num":3},"goal":null},{"block":{"kind":"fixed","num":3},"goal":null},{"block":{"kind":"fixed","num":2},"goal":null},{"block":{"kind":"fixed","num":3},"goal":null},{"block":{"kind":"fixed","num":3},"goal":null},{"block":{"kind":"normal","num":5},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed","num":3},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed","num":2},"goal":null},{"block":{"kind":"fixed","num":3},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed","num":1},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed","num":2},"goal":null},{"block":{"kind":"fixed","num":5},"goal":null},{"block":{"kind":"fixed","num":1},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed","num":2},"goal":null},{"block":{"kind":"red","num":2},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":2},"goal":null}]},{"number":9,"size":7,"cells":[{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":5},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"red","num":2},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":"red"}]},{"number":10,"size":5,"cells":[{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":"red"},{"block":null,"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"red","num":3},"goal":null},{"block":{"kind":"normal","num":0},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null}]},{"number":11,"size":7,"cells":[{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":4},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":4},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":5},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"red","num":4},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":"red"},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null}]},{"number":12,"size":7,"cells":[{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"red","num":1},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":"red"},{"block":null,"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null}]},{"number":13,"size":7,"cells":[{"block":null,"goal":null},{"block":{"kind":"fixed","num":1},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed","num":1},"goal":null},{"block":{"kind":"fixed","num":1},"goal":null},{"block":{"kind":"fixed","num":1},"goal":null},{"block":null,"goal":"red"},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed","num":1},"goal":null},{"block":{"kind":"fixed","num":1},"goal":null},{"block":{"kind":"fixed","num":1},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":5},"goal":null},{"block":{"kind":"fixed","num":5},"goal":null},{"block":{"kind":"fixed","num":1},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed","num":1},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed","num":5},"goal":null},{"block":{"kind":"fixed","num":1},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed","num":1},"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed","num":5},"goal":null},{"block":{"kind":"fixed","num":1},"goal":null},{"block":{"kind":"fixed","num":1},"goal":null},{"block":{"kind":"fixed","num":1},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed","num":1},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed","num":5},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed","num":1},"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed","num":1},"goal":null},{"block":null,"goal":null},{"block":{"kind":"red","num":5},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed","num":1},"goal":null},{"block":{"kind":"fixed","num":1},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":4},"goal":null}]},{"number":14,"size":9,"cells":[{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":4},"goal":"red"},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":7},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":4},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":4},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":4},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"red","num":3},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":4},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":4},"goal":null}]},{"number":15,"size":5,"cells":[{"block":{"kind":"normal","num":1},"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":{"kind":"red","num":0},"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":null,"goal":"red"},{"block":{"kind":"normal","num":1},"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":{"kind":"normal","num":1},"goal":null}]},{"number":16,"size":8,"cells":[{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":5},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":6},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":3},"goal":"red"},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"red","num":5},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null}]},{"number":17,"size":7,"cells":[{"block":{"kind":"normal","num":2},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":4},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":5},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"red","num":0},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"normal","num":4},"goal":null},{"block":{"kind":"normal","num":5},"goal":"red"}]},{"number":18,"size":10,"cells":[{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":"red"},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"red","num":3},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"normal","num":2},"goal":null}]},{"number":19,"size":7,"cells":[{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":5},"goal":"red"},{"block":{"kind":"normal","num":4},"goal":null},{"block":{"kind":"normal","num":4},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"normal","num":4},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":4},"goal":null},{"block":{"kind":"normal","num":5},"goal":null},{"block":{"kind":"red","num":5},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":5},"goal":null}]},{"number":20,"size":11,"cells":[{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":"red"},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":4},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":4},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"red","num":3},"goal":null},{"block":{"kind":"normal","num":0},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":0},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":0},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":0},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":4},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null}]},{"number":21,"size":9,"cells":[{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":4},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":6},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"red","num":3},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":"red"}]},{"number":22,"size":11,"cells":[{"goal":null,"block":null},{"goal":null,"block":{"kind":"normal","num":4}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"normal","num":4}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"normal","num":5}},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":{"kind":"normal","num":4}},{"goal":null,"block":{"kind":"normal","num":3}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"normal","num":5}},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":null},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"normal","num":4}},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"normal","num":4}},{"goal":null,"block":null},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"red","num":9}},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":{"kind":"normal","num":4}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":null},{"goal":null,"block":{"kind":"fixed"}},{"goal":"red","block":null},{"goal":null,"block":null},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":null},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":null},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":null},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":null},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":null},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"normal","num":6}},{"goal":null,"block":{"kind":"normal","num":4}},{"goal":null,"block":{"kind":"normal","num":4}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"normal","num":3}},{"goal":null,"block":null},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":{"kind":"normal","num":4}},{"goal":null,"block":{"kind":"fixed"}},{"goal":null,"block":null},{"goal":null,"block":null},{"goal":null,"block":null}]},{"number":23,"size":5,"cells":[{"block":{"kind":"normal","num":1},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":null,"goal":"red"},{"block":null,"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":null,"goal":null},{"block":{"kind":"red","num":1},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":1},"goal":null}]},{"number":24,"size":7,"cells":[{"block":{"kind":"normal","num":5},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed","num":4},"goal":null},{"block":{"kind":"normal","num":4},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"fixed","num":3},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"fixed","num":2},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed","num":3},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed","num":2},"goal":null},{"block":null,"goal":null},{"block":null,"goal":"red"},{"block":null,"goal":null},{"block":{"kind":"fixed","num":4},"goal":null},{"block":{"kind":"fixed","num":3},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":{"kind":"fixed","num":3},"goal":null},{"block":{"kind":"fixed","num":2},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed","num":4},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed","num":2},"goal":null},{"block":{"kind":"fixed","num":3},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":4},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"fixed","num":2},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"normal","num":4},"goal":null},{"block":null,"goal":null},{"block":{"kind":"red","num":1},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed","num":3},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":4},"goal":null}]},{"number":25,"size":11,"cells":[{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"red","num":2},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":5},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"normal","num":4},"goal":null},{"block":{"kind":"normal","num":4},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":4},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":4},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":4},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":8},"goal":"red"},{"block":null,"goal":null}]},{"number":26,"size":5,"cells":[{"block":{"kind":"red","num":3},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":"red"},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"red","num":3},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":"red"}]},{"number":27,"size":5,"cells":[{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":"blue"},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":"red"},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"red","num":1},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"blue","num":1},"goal":null}]},{"number":28,"size":5,"cells":[{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":"red"},{"block":null,"goal":null},{"block":null,"goal":"blue"},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"red","num":3},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"blue","num":2},"goal":null}]},{"number":29,"size":5,"cells":[{"block":null,"goal":"blue"},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":"red"},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"red","num":1},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"blue","num":1},"goal":null}]},{"number":30,"size":9,"cells":[{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":"red"},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":4},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"red","num":5},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null}]},{"number":31,"size":5,"cells":[{"block":{"kind":"normal","num":2},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":"red"},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"red","num":3},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":2},"goal":null}]},{"number":32,"size":4,"cells":[{"block":null,"goal":null},{"block":{"kind":"red","num":0},"goal":"green"},{"block":{"kind":"blue","num":0},"goal":"green"},{"block":{"kind":"green","num":0},"goal":"green"},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"red","num":0},"goal":"blue"},{"block":{"kind":"blue","num":0},"goal":"blue"},{"block":{"kind":"green","num":0},"goal":"blue"},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"red","num":0},"goal":"red"},{"block":{"kind":"blue","num":0},"goal":"red"},{"block":{"kind":"green","num":0},"goal":"red"},{"block":{"kind":"normal","num":2},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":2},"goal":null}]},{"number":33,"size":5,"cells":[{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":"red"},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"red","num":1},"goal":null},{"block":null,"goal":"red"},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"red","num":2},"goal":null}]},{"number":34,"size":7,"cells":[{"block":null,"goal":"red"},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"increment","num":1},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"increment","num":2},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"red","num":5},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null}]},{"number":35,"size":7,"cells":[{"block":null,"goal":null},{"block":{"kind":"increment","num":4},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":5},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":"red"},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"red","num":3,"increment":true},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"increment","num":3},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null}]},{"number":36,"size":7,"cells":[{"block":null,"goal":"blue"},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"green","num":1},"goal":"red"},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"red","num":1},"goal":"green"},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"blue","num":1},"goal":null}]},{"number":37,"size":7,"cells":[{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":"red"},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"red","num":3},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":{"kind":"blue","num":1},"goal":"blue"},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"blue","num":2},"goal":"blue"}]},{"number":38,"size":7,"cells":[{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":2},"goal":"green"},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":"red"},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":4},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"green","num":2},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"red","num":3},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":null,"goal":"blue"},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"blue","num":4},"goal":null}]},{"number":39,"size":7,"cells":[{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":"red"},{"block":null,"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":5},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":5},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"red","num":0},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":4},"goal":null}]},{"number":40,"size":11,"cells":[{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":0},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":4},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"red","num":4},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":4},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":0},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":"red"}]},{"number":41,"size":5,"cells":[{"block":{"kind":"increment","num":1},"goal":null},{"block":{"kind":"increment","num":1},"goal":null},{"block":{"kind":"increment","num":1},"goal":null},{"block":{"kind":"increment","num":1},"goal":null},{"block":{"kind":"red","num":2,"increment":true},"goal":null},{"block":{"kind":"increment","num":1},"goal":null},{"block":{"kind":"increment","num":1},"goal":null},{"block":{"kind":"increment","num":1},"goal":null},{"block":{"kind":"increment","num":1},"goal":null},{"block":{"kind":"increment","num":1},"goal":null},{"block":{"kind":"increment","num":1},"goal":null},{"block":{"kind":"increment","num":1},"goal":null},{"block":{"kind":"increment","num":1},"goal":null},{"block":{"kind":"increment","num":1},"goal":null},{"block":{"kind":"increment","num":1},"goal":null},{"block":{"kind":"increment","num":1},"goal":"red"},{"block":{"kind":"increment","num":1},"goal":null},{"block":{"kind":"increment","num":1},"goal":null},{"block":{"kind":"increment","num":1},"goal":null},{"block":{"kind":"increment","num":1},"goal":null},{"block":null,"goal":null},{"block":{"kind":"increment","num":1},"goal":null},{"block":{"kind":"increment","num":1},"goal":null},{"block":{"kind":"increment","num":1},"goal":null},{"block":{"kind":"increment","num":1},"goal":null}]},{"number":42,"size":7,"cells":[{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"increment","num":2},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":"red"},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":4},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"red","num":1,"increment":true},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null}]},{"number":43,"size":9,"cells":[{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"normal","num":4},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":4},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":"red"},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"red","num":2},"goal":null},{"block":null,"goal":null}]},{"number":44,"size":7,"cells":[{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"cracked"},"goal":"green"},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":5},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"green","num":3},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":null,"goal":"red"},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"red","num":5},"goal":null}]},{"number":45,"size":11,"cells":[{"block":null,"goal":null},{"block":{"kind":"normal","num":0},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":4},"goal":"red"},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"increment","num":0},"goal":null},{"block":null,"goal":null},{"block":{"kind":"increment","num":0},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":0},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":0},"goal":null},{"block":{"kind":"normal","num":0},"goal":null},{"block":{"kind":"red","num":0,"increment":true},"goal":null},{"block":{"kind":"normal","num":0},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null}]},{"number":46,"size":11,"cells":[{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":6},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":6},"goal":null},{"block":null,"goal":"red"},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":4},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":4},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":4},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":4},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"red","num":2,"increment":true},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":5},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null}]},{"number":47,"size":9,"cells":[{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"cracked"},"goal":null},{"block":{"kind":"red","num":5},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"normal","num":4},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":4},"goal":"red"},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"normal","num":6},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null}]},{"number":48,"size":4,"cells":[{"block":{"kind":"blue","num":2},"goal":"red"},{"block":{"kind":"blue","num":1},"goal":"red"},{"block":{"kind":"blue","num":1},"goal":"red"},{"block":{"kind":"red","num":2},"goal":"red"},{"block":{"kind":"blue","num":1},"goal":"red"},{"block":{"kind":"blue","num":0},"goal":"red"},{"block":{"kind":"blue","num":1},"goal":"red"},{"block":{"kind":"red","num":0},"goal":"red"},{"block":null,"goal":null},{"block":{"kind":"blue","num":0},"goal":"blue"},{"block":{"kind":"red","num":1},"goal":"blue"},{"block":{"kind":"red","num":0},"goal":"blue"},{"block":{"kind":"red","num":2},"goal":"blue"},{"block":{"kind":"red","num":1},"goal":"blue"},{"block":{"kind":"red","num":1},"goal":"blue"},{"block":{"kind":"red","num":1},"goal":"blue"}]},{"number":49,"size":10,"cells":[{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"red","num":2,"increment":true},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":5},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"green","num":2,"increment":true},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":"green"},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":0},"goal":"red"},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":5},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null}]},{"number":50,"size":9,"cells":[{"block":null,"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":5},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":5},"goal":"red"},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":2},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":{"kind":"normal","num":4},"goal":null},{"block":{"kind":"normal","num":4},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"normal","num":1},"goal":null},{"block":null,"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":3},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"normal","num":5},"goal":null},{"block":{"kind":"normal","num":5},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":{"kind":"fixed"},"goal":null},{"block":null,"goal":null},{"block":{"kind":"red","num":6},"goal":null}]}]</script>
+<script>
+function celebrate(x0=50){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ for(let i=0;i<110;i++){
+ const p=document.createElement('i');p.className='confetti';p.style.cssText='position:fixed;pointer-events:none;z-index:99999;top:50%;left:'+x0+'%;width:9px;height:16px;background:'+['#ffc329','#38eabc','#ff628f','#9585ff','#55bfff'][i%5];document.body.append(p);
+ const x=Math.random()*120-60;
+ p.animate([{transform:'scale(0)'},{transform:'translate('+x*.7+'vw,-'+(10+Math.random()*47)+'vh) rotate(300deg)',offset:.36},{transform:'translate('+x+'vw,60vh) rotate(900deg)'}],{duration:1500+Math.random()*1200}).onfinish=()=>p.remove()
+ }}
+</script>
+<script>
+const STAGES=JSON.parse(document.getElementById("pack").textContent);
+const combined=true, demo=false;
+let part=1;
+const prefix="GOS1_2_v3"+(demo?"_preview":"_main");
+const keyFor=i=>prefix+"_progress_"+i;
+const portal=document.getElementById("portal");
+function switchPart(){
+ if(!combined||part===1&&!loadProgress(1).cleared.includes(25))return;
+ part=3-part;renderTitle();window.scrollTo(0,0)
+}
+portal.addEventListener("click",switchPart);
+
+
+const LANG_KEY=prefix+"_lang";
+const SOUND_KEY=prefix+"_sound";
+let currentNo=1,size=5,cells=[],initialCells=[],selected=null,history=[],moveCount=0;
+let lang=read(LANG_KEY)==="en"?"en":"ja";
+let soundEnabled=read(SOUND_KEY)!=="off";
+
+const T={
+ ja:{
+  subtitle:"STAGE 26 – 50   /   全25面",rulesTitle:"ルール",
+  rule1:"<b>① 数字のぶんだけ踏み台が必要</b>「3」なら、上下左右のどれかへ <b>3個のブロックを連続で飛び越え</b>、その次の空きマスに着地します。",
+  rule2:"<b>② 途中に空きマスがあると飛べない</b>飛び越えるマスは、すべて何らかのブロックで埋まっている必要があります。",
+rule3:"<b>③ 色を合わせよう</b>すべての色付きブロックを、それぞれ同じ色の点線ゴールへ運びます。",
+  rule4:"<b>④ 灰色の固定ブロック</b>動かせませんが、ジャンプの踏み台として使えます。",
+  rule5:"<b>⑤ ×ブロック</b>踏み台にできますが、<b>飛び越えられると壊れて消えます。</b>",
+  rule6:"<b>⑥ 0ブロック</b>飛び越えるブロックは0個なので、上下左右へ1マス移動できます。",
+  resetProgress:"進行状況をリセット",stage:"ステージ",undo:"1手戻す",restart:"やり直す",toTitle:"タイトルへ",
+  stage5Title:"ステージ5の新ポイント",
+  stage5Tip1:"<b>赤ブロック自身も踏み台にできる！</b><br>ゴールへ向かっている赤ブロックも、ほかのブロックから見れば普通の「1個の踏み台」です。",
+  stage5Tip2:"<b>×ブロック登場</b><br>踏み台として使えますが、飛び越えられた瞬間に壊れて消えます。使う順番が重要です。",
+  howTitle:"操作",how1:"動かしたいブロックをクリックすると選択できます。移動できる場所には小さい青丸が出ます。",
+  how2:"選択中に別の動かせるブロックをクリックすると、そのブロックへ持ち替えます。",
+  legendRed:"赤ブロック",legendFixed:"固定ブロック",legendCracked:"×ブロック",
+  selected:"ブロックを選択中。青丸の場所へ移動できます。",undone:"1手戻しました。",noUndo:"これ以上戻せません。",
+  restarted:"最初の状態に戻しました。",clear:"クリア！",unlocked:"がアンロックされました。",
+  clearTitleBtn:"タイトル画面へ",next:"次のステージへ",
+  completeTitle:"完全CLEAR!!!",completeText:"ここまでプレイしていただき、ありがとうございました！！！",completeBack:"タイトルに戻る",
+  resetConfirm:"アンロック状況・クリア記録をリセットしますか？",
+  moveCount:"手数",
+starNote:"斜め縞の＋1ブロックは、ほかのブロックに飛び越えられるたびに数字が1増えます。",
+
+ },
+ en:{
+  subtitle:"A 25-stage block-jumping puzzle",rulesTitle:"How to Play",
+  rule1:"<b>① Use as many stepping blocks as the number shows</b>For a “3”, jump over <b>3 consecutive blocks</b> in one of the four directions and land on the next empty cell.",
+  rule2:"<b>② No gaps allowed</b>Every cell you jump over must contain a block. If even one is empty, the move is not allowed.",
+rule3:"<b>③ Match the colors</b>Move every colored block onto a matching goal.",
+  rule4:"<b>④ Gray fixed blocks</b>They cannot move, but they can be used as stepping blocks.",
+  rule5:"<b>⑤ × blocks</b>They can be used as stepping blocks, but <b>they break and disappear when jumped over.</b>",
+  rule6:"<b>⑥ 0 blocks</b>They jump over zero blocks, so they move one cell up, down, left, or right.",
+  resetProgress:"Reset progress",stage:"Stage",undo:"Undo",restart:"Restart",toTitle:"Title",
+  stage5Title:"New in Stage 5",
+  stage5Tip1:"<b>The red goal block can also be used as a stepping block!</b><br>The red block you are guiding to the goal still counts as one normal stepping block for other pieces.",
+  stage5Tip2:"<b>× blocks appear</b><br>You can use them as stepping blocks, but they disappear the moment something jumps over them. Order matters.",
+  howTitle:"Controls",how1:"Click a movable block to select it. Small blue dots show every cell it can legally move to.",
+  how2:"While a block is selected, click another movable block to switch your selection.",
+  legendRed:"Red block",legendFixed:"Fixed block",legendCracked:"× block",
+  selected:"Block selected. Move to one of the blue dots.",undone:"Undid one move.",noUndo:"Nothing left to undo.",
+  restarted:"Stage restarted.",clear:"Clear!",unlocked:" has been unlocked.",
+  clearTitleBtn:"Back to Title",next:"Next Stage",
+  completeTitle:"ALL CLEAR!!!",completeText:"Thank you so much for playing all the way to the end!",completeBack:"Back to Title",
+  resetConfirm:"Reset all unlocks, clear records?",
+  moveCount:"Moves",
+starNote:"Striped +1 blocks gain one each time another block jumps over them. A 2 becomes a 3 and needs three stepping blocks. Moving it directly adds nothing.",
+
+ }
+};
+
+function clone(v){return JSON.parse(JSON.stringify(v))}
+function tr(k){
+ if(part===1){
+ const ja=lang==="ja";
+ if(k==="subtitle")return ja?"STAGE 1 – 25   /   全25面":"STAGES 1 – 25";
+ if(k==="rule3")return ja?"<b>③ 赤ブロックをゴールへ</b>赤ブロックを赤い点線のマスに運べばクリアです。":"<b>③ Reach the goal</b>Move the red block to the red dotted square.";
+ if(k==="completeTitle")return ja?"Grid Overstepper 1クリアおめでとうございます！":"Grid Overstepper 1 complete!";
+ if(k==="completeText")return (ja?"ここまでプレイしていただきありがとうございます！":"Thank you for playing!")+(combined?(ja?"\nSuper Grid Overstepper 2がアンロックされました！\nそちらもお楽しみください！":"\nSuper Grid Overstepper 2 unlocked! Enjoy the sequel!"):"");
+ }
+ return T[lang][k]
+}
+function read(k){try{return localStorage.getItem(k)}catch{return null}}
+function write(k,v){try{localStorage.setItem(k,v);return read(k)===v}catch{return false}}
+const rescue=false;
+function count(i,k){
+ try{const p=JSON.parse(read(k));if(!Array.isArray(p?.cleared))return -1;
+ let n=0;while(n<25&&p.cleared.includes((i-1)*25+n+1))n++;
+ return n===p.cleared.length?n:-1
+ }catch{return -1}
+}
+const mem=[0,0,0],ok=[false,false,false];
+function loadProgress(i=part){
+ const k=keyFor(i),n=mem[i]=Math.max(mem[i],count(i,k),count(i,k+'_copy'));
+ return {unlocked:Math.min(i*25,25*(i-1)+1+n),cleared:Array.from({length:n},(_,j)=>25*(i-1)+1+j)}
+}
+function storeCount(i,n,reset=false){
+ mem[i]=reset?n:Math.max(n,loadProgress(i).cleared.length);
+ const k=keyFor(i),v=JSON.stringify({unlocked:Math.min(i*25,25*(i-1)+1+mem[i]),cleared:Array.from({length:mem[i]},(_,j)=>25*(i-1)+1+j)});
+ const a=write(k,v),b=write(k+'_copy',v);ok[i]=a&&b
+}
+function notice(){
+ return ok[1]&&ok[2]?'':(lang==='ja'?'⚠ 保存を確認できません。画面を閉じると記録が失われる可能性があります。':'⚠ Save unverified. Progress may be lost when closing the page.')
+}
+function report(){
+ for(const id of ['saveInfo','clearInfo','endInfo']){const el=document.getElementById(id);el.textContent=notice();(id==='saveInfo'?el.parentElement:el).hidden=!el.textContent;}
+}
+function saveProgress(p,reset=false){storeCount(part,p.cleared.length,reset);report()}
+const fresh=[1,2].every(i=>Math.max(count(i,keyFor(i)),count(i,keyFor(i)+'_copy'))<0);
+for(const i of [1,2])storeCount(i,rescue&&fresh?(i===1?25:18):0);
+if(rescue&&mem[1]===25)part=2;
+let skyRun=0;
+function fireworks(run){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const canvas=document.getElementById('sky'),ctx=canvas.getContext('2d');
+ const W=canvas.width=canvas.clientWidth,H=canvas.height=canvas.clientHeight;
+ const stars=Array.from({length:140},()=>[Math.random()*W,Math.random()*H,Math.random()*4+1]);
+ const particles=[];let next=0,side=0;
+ function frame(t){
+ if(run!==skyRun)return;
+ ctx.clearRect(0,0,W,H);ctx.globalCompositeOperation='lighter';
+ for(const [x,y,r] of stars){
+ ctx.globalAlpha=.55+.4*Math.sin(t*.002+x);ctx.fillStyle='#ffe7ac';ctx.fillRect(x-r,y,r*2,1);ctx.fillRect(x,y-r,1,r*2)
+ }
+ if(t>next){
+ next=t+540;let x=W*(side++%2?.82:.18),y=H*(side%4<2?.16:.78);
+ const hue=[42,184,320,48,256][side%5];
+ for(let i=0;i<84;i++){let a=i*2.4,v=(.45+Math.random()*.55)*Math.min(W*.4,220);particles.push([t,x,y,v*Math.cos(a),v*Math.sin(a),hue+Math.random()*22])}
+ }
+ for(let j=particles.length-1;j>=0;j--){
+ const [b,x,y,u,v,h]=particles[j],q=(t-b)/1750;if(q>=1){particles.splice(j,1);continue}
+ ctx.globalAlpha=1-q;ctx.strokeStyle='hsl('+h+' 100% 72%)';ctx.lineWidth=2;
+ ctx.beginPath();for(let f of [q,Math.max(0,q-.043)]){let d=f*(2-f);ctx.lineTo(x+d*u,y+d*v+85*f*f)}ctx.stroke()
+ }
+ requestAnimationFrame(frame)
+ }requestAnimationFrame(frame)
+}
+function show(id){skyRun++;
+ const sky=document.getElementById("sky");
+ sky.width=sky.width;
+ sky.hidden=id!=="completeScreen"||part!==2;
+ document.querySelectorAll(".confetti").forEach(p=>p.remove());
+ document.querySelectorAll(".screen").forEach(el=>el.classList.remove("active"));
+ document.getElementById("completeScreen").classList.remove("active");
+ document.getElementById(id).classList.add("active");
+}
+function applyLanguage(){report();
+ document.documentElement.setAttribute("data-part",part);
+ document.title=document.getElementById("nameplate").textContent=part===1?"Grid Overstepper 1":"Super Grid Overstepper 2";
+ portal.hidden=!combined;portal.disabled=part===1&&!loadProgress(1).cleared.includes(25);
+ portal.textContent=part===2?(lang==="ja"?"← Grid Overstepper 1へ":"← Grid Overstepper 1"):(lang==="ja"?"Super Grid Overstepper 2へ →":"Super Grid Overstepper 2 →")+(portal.disabled?(lang==="ja"?"\n🔒 ステージ25クリアで解放":"\n🔒 Clear Stage 25 to unlock"):"");
+
+ previewLabel();
+ document.documentElement.lang=lang==="ja"?"ja":"en";
+ document.getElementById("langBtn").textContent=lang==="ja"?"Language: 日本語":"Language: English";
+ document.getElementById("subtitle").textContent=tr("subtitle");
+ document.getElementById("rulesTitle").textContent=tr("rulesTitle");
+ for(let i=1;i<=6;i++)document.getElementById("rule"+i).innerHTML=tr("rule"+i);
+ document.getElementById("resetProgress").textContent=tr("resetProgress");
+ document.getElementById("starNote").textContent=tr("starNote");document.getElementById("hint").textContent=tr("starNote");
+ document.getElementById("undoBtn").textContent=tr("undo");
+ document.getElementById("restartBtn").textContent=tr("restart");
+ document.getElementById("titleBtn").textContent=tr("toTitle");
+ document.getElementById("stage5Title").textContent=tr("stage5Title");
+ document.getElementById("stage5Tip1").innerHTML=tr("stage5Tip1");
+ document.getElementById("stage5Tip2").innerHTML=tr("stage5Tip2");
+ document.getElementById("howTitle").textContent=tr("howTitle");
+ document.getElementById("how1").textContent=tr("how1");
+ document.getElementById("how2").textContent=tr("how2");
+ document.getElementById("legendRed").textContent=part===2?(lang==="ja"?"色付きブロック":"Colored block"):tr("legendRed");
+ document.getElementById("legendFixed").textContent=tr("legendFixed");
+ document.getElementById("legendCracked").textContent=tr("legendCracked");
+ document.getElementById("clearTitleBtn").textContent=tr("clearTitleBtn");
+ document.getElementById("nextBtn").textContent=tr("next");
+ document.getElementById("completeTitle").textContent=tr("completeTitle");
+ document.getElementById("completeText").textContent=tr("completeText");
+ document.getElementById("completeTitleBtn").textContent=tr("completeBack");
+ if(document.getElementById("gameScreen").classList.contains("active")){
+  document.getElementById("stageTitle").textContent=`${tr("stage")} ${currentNo}`;
+ }
+ updateSoundButtons();
+ updateMoveCounter();
+ renderTitleButtons();
+}
+function renderTitleButtons(){
+ const p=loadProgress(),grid=document.getElementById("stageGrid");
+ document.getElementById("victory").hidden=!p.cleared.includes(50);grid.setAttribute("data-win",p.cleared.includes(50)?"yes":"no");grid.innerHTML="";
+for(let i=part*25-24;i<=part*25;i++){
+  const b=document.createElement("button");
+  b.className="stage-btn"+(p.cleared.includes(i)?" cleared":"");
+  b.disabled=i>p.unlocked;
+  const num=document.createElement("span");num.textContent=i;b.appendChild(num);
+
+
+
+
+
+
+
+
+
+
+  b.addEventListener("click",()=>{sfx("ui");startStage(i)});
+  grid.appendChild(b);
+ }
+}
+function renderTitle(){show("titleScreen");renderTitleButtons();applyLanguage()}
+function startStage(no){
+ preview=false;
+ const p=loadProgress();if(no<part*25-24||no>part*25||combined&&part===2&&!loadProgress(1).cleared.includes(25)||no>p.unlocked)return;
+ const st=STAGES.find(st=>st.number===no);currentNo=no;size=st.size;cells=clone(st.cells);initialCells=clone(st.cells);selected=null;history=[];moveCount=0;
+ document.getElementById("stageBadge").textContent=no;
+ document.getElementById("stageTitle").textContent=`${tr("stage")} ${no}`;
+document.getElementById("stage5Help").style.display=no===5?"block":"none";
+ document.getElementById("message").textContent="";
+ document.getElementById("clearOverlay").classList.remove("show");
+ show("gameScreen");renderBoard();
+ const alignBoard=()=>{if(!document.getElementById("gameScreen").classList.contains("active"))return;
+ window.scrollTo(0,0);
+ if(window.innerHeight<document.getElementById("board").getBoundingClientRect().bottom) document.getElementById("board").scrollIntoView({block:"center",behavior:"instant"})};
+ alignBoard();requestAnimationFrame(alignBoard);startBgm();updateUndo();updateMoveCounter();
+}
+function isMovable(b){return !!b&&b.kind!=="fixed"&&b.kind!=="cracked"}
+function rc(i){return [Math.floor(i/size),i%size]}
+function idx(r,c){return r*size+c}
+function legalMovesFrom(from){
+ const b=cells[from]?.block;if(!isMovable(b))return [];
+ const [r,c]=rc(from),out=[];
+ for(const [dr,dc] of [[-1,0],[1,0],[0,-1],[0,1]]){
+if(b.kind==="glider"){let last;for(let k=1;k<size;k++){let y=r+k*dr,x=c+k*dc;if(y<0||x<0||y>=size||x>=size||cells[idx(y,x)].block)break;last=idx(y,x)}if(last!==undefined)out.push(last);continue}
+  const n=b.kind==="slider"?0:Number(b.num);
+  if(!Number.isInteger(n)||n<0)continue;
+  let ok=true;
+  for(let k=1;k<=n;k++){
+   const rr=r+dr*k,cc=c+dc*k;
+   if(rr<0||rr>=size||cc<0||cc>=size||!cells[idx(rr,cc)].block){ok=false;break}
+  }
+  const rr=r+dr*(n+1),cc=c+dc*(n+1);
+  if(!ok||rr<0||rr>=size||cc<0||cc>=size)continue;
+  const to=idx(rr,cc);if(!cells[to].block)out.push(to);
+ }
+ return out;
+}
+let preview=false;
+const peek=document.getElementById("peek");
+function previewLabel(){
+ peek.textContent=preview?(lang==="ja"?"プレイに戻る":"Resume"):(lang==="ja"?"初期盤面":"Initial board");
+ peek.setAttribute("aria-pressed",String(preview));
+}
+peek.addEventListener("click",()=>{preview=!preview;renderBoard()});
+function renderBoard(){
+ previewLabel();
+ document.getElementById("restartBtn").disabled=preview;
+ document.getElementById("message").hidden=preview;
+
+ const board=document.getElementById("board");
+ board.inert=preview;board.style.gridTemplateColumns=`repeat(${size},1fr)`;board.innerHTML="";
+ const legal=new Set(preview||selected===null?[]:legalMovesFrom(selected));
+ (preview?initialCells:cells).forEach((cell,i)=>{
+  const d=document.createElement("div");d.className="cell"+(cell.goal?" goal":"");d.style.setProperty('--goal',({blue:'#145aca',green:'#008353',red:'#d52441',yellow:'#c68b00'})[cell.goal]);
+  if(cell.block){
+   const b=cell.block,q=document.createElement("div");q.className=`block ${b.kind}${!preview&&selected===i?" selected":""}`;
+   if(b.kind==="cracked")q.innerHTML='<span class="crack-x">×</span>';
+   else if(b.kind!=="fixed")q.textContent=b.kind==="slider"?"0":String(b.num??"");
+if(b.num>=10)q.classList.add("wide");if(b.kind==="glider")q.textContent="✥";
+if(b.kind==="increment"||b.increment)q.classList.add("gain");
+   q.addEventListener("click",e=>{e.stopPropagation();onBlockClick(i)});d.appendChild(q);
+  }
+  if(legal.has(i)){const dot=document.createElement("div");dot.className="legal-dot";d.appendChild(dot)}
+  d.addEventListener("click",()=>onCellClick(i));board.appendChild(d);
+ });
+ updateUndo();
+ updateMoveCounter();
+}
+function onBlockClick(i){
+ const b=cells[i].block;if(!isMovable(b))return;
+ selected=i;renderBoard();document.getElementById("message").textContent=tr("selected");sfx("select");
+}
+function onCellClick(i){
+ if(selected===null)return;
+ if(!legalMovesFrom(selected).includes(i))return;
+ moveSelected(i);
+}
+function moveSelected(to){
+ history.push({cells:clone(cells),moveCount});
+ moveCount++;
+ const from=selected,b=cells[from].block,[r1,c1]=rc(from),[r2,c2]=rc(to);
+ const n=["slider","glider"].includes(b.kind)?0:Number(b.num),dr=Math.sign(r2-r1),dc=Math.sign(c2-c1);
+ let broke=false;
+ for(let k=1;k<=n;k++){
+  const j=idx(r1+dr*k,c1+dc*k);
+  if(cells[j].block?.kind==="cracked"){cells[j].block=null;broke=true}else if(cells[j].block?.kind==="increment"||cells[j].block?.increment)cells[j].block.num++;
+ }
+ cells[to].block=b;cells[from].block=null;selected=null;
+ renderBoard();if(!broke)sfx("move");
+ if(isClear())onClear();
+}
+function undoMove(){
+ if(!history.length){document.getElementById("message").textContent=tr("noUndo");sfx("error");return}
+ const prev=history.pop();cells=prev.cells;moveCount=prev.moveCount;selected=null;renderBoard();document.getElementById("message").textContent=tr("undone");sfx("undo");
+}
+function updateUndo(){document.getElementById("undoBtn").disabled=preview||history.length===0}
+function updateMoveCounter(){
+ const el=document.getElementById("moveCounter");if(!el)return;
+
+
+
+
+  el.textContent=lang==="ja"?`手数 ${moveCount}`:`Moves ${moveCount}`;
+
+}
+function isClear(){
+ let colored=0;
+ for(const c of cells){
+  if(c.block&&["red","green","blue","yellow"].includes(c.block.kind)){colored++;if(c.goal!==c.block.kind)return false}
+ }
+ return colored>0;
+}
+function finishScreen(){
+ stopBgm();show("completeScreen");window.scrollTo(0,0);
+ if(part===2){
+ const run=skyRun;fireworks(run);celebrate();
+ for(let i=1;i<=4;i++)setTimeout(()=>{if(run===skyRun)celebrate(i%2?22:78)},i*570)
+ }
+}
+function onClear(){
+ const p=loadProgress();
+ const wasUnlocked=p.unlocked;
+ const wasCleared=p.cleared.includes(currentNo);
+ if(!wasCleared)p.cleared.push(currentNo);
+
+
+
+ if(currentNo<part*25)p.unlocked=Math.max(p.unlocked,currentNo+1);else p.unlocked=part*25;
+ const newlyUnlocked=currentNo<part*25 && p.unlocked>wasUnlocked;
+ saveProgress(p);sfx("clear");updateMoveCounter();
+if(currentNo===part*25){finishScreen();return}
+ if(part===2)celebrate();
+ document.getElementById("clearTitle").textContent=`${tr("stage")} ${currentNo} ${tr("clear")}`;
+ document.getElementById("scoreLine").textContent=(lang==="ja"?moveCount+" 手":moveCount+" MOVES");
+ let msg=newlyUnlocked
+   ? (lang==="ja"?`ステージ${currentNo+1}${tr("unlocked")}`:`Stage ${currentNo+1}${tr("unlocked")}`)
+   : (lang==="ja"?"クリア済みのステージです。":"This stage was already unlocked.");
+
+
+
+
+
+ document.getElementById("clearText").textContent=msg;
+ document.getElementById("clearOverlay").classList.add("show");
+}
+
+/* ---------- Web Audio: procedural BGM and sound effects ---------- */
+let audioCtx=null,bgmTimer=null,bgmStep=0;
+function ensureAudio(){
+ if(!soundEnabled)return null;
+ if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+ if(audioCtx.state==="suspended")audioCtx.resume();
+ return audioCtx;
+}
+function tone(freq,dur=.1,vol=.04,type="sine",delay=0){
+ const ctx=ensureAudio();if(!ctx)return;
+ const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+delay;
+ o.type=type;o.frequency.setValueAtTime(freq,t);
+ g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.015);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+ o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+dur+.03);
+}
+function sfx(kind){
+ if(!soundEnabled)return;
+ if(kind==="select")tone(660,.06,.025,"sine");
+ else if(kind==="move"){tone(440,.07,.03,"triangle");tone(660,.08,.024,"triangle",.05)}
+
+ else if(kind==="undo"){tone(520,.07,.024,"sine");tone(390,.09,.02,"sine",.05)}
+ else if(kind==="clear"){[523,659,784,1047].forEach((f,i)=>tone(f,.18,.035,"triangle",i*.09))}
+ else if(kind==="ui")tone(520,.05,.02,"sine");
+ else if(kind==="error")tone(180,.08,.025,"square");
+}
+function startBgm(){
+ if(!soundEnabled||bgmTimer)return;
+ ensureAudio();
+ const notes=[220,277.18,329.63,415.3,329.63,277.18,246.94,329.63];
+ bgmTimer=setInterval(()=>{
+  if(!soundEnabled||document.hidden)return;
+  tone(notes[bgmStep%notes.length],.35,.012,"sine");
+  if(bgmStep%2===0)tone(notes[(bgmStep+2)%notes.length]/2,.42,.008,"triangle",.03);
+  bgmStep++;
+ },520);
+}
+function stopBgm(){if(bgmTimer){clearInterval(bgmTimer);bgmTimer=null}}
+function toggleSound(){
+ soundEnabled=!soundEnabled;write(SOUND_KEY,soundEnabled?"on":"off");
+ if(soundEnabled){ensureAudio();startBgm();sfx("ui")}else stopBgm();
+ updateSoundButtons();
+}
+function updateSoundButtons(){
+ const t=soundEnabled?(lang==="ja"?"♪ サウンド ON":"♪ SOUND ON"):(lang==="ja"?"♪ サウンド OFF":"♪ SOUND OFF");
+ document.getElementById("soundBtnTitle").textContent=t;
+ document.getElementById("soundBtnGame").textContent=soundEnabled?"♪ ON":"♪ OFF";
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&soundEnabled&&document.getElementById("gameScreen").classList.contains("active"))startBgm()});
+
+document.getElementById("langBtn").addEventListener("click",()=>{
+ lang=lang==="ja"?"en":"ja";write(LANG_KEY,lang);sfx("ui");applyLanguage();
+});
+document.getElementById("soundBtnTitle").addEventListener("click",toggleSound);
+document.getElementById("soundBtnGame").addEventListener("click",toggleSound);
+document.getElementById("undoBtn").addEventListener("click",undoMove);
+document.getElementById("restartBtn").addEventListener("click",()=>{
+ if(preview)return;
+ history.push({cells:clone(cells),moveCount});cells=clone(initialCells);moveCount=0;updateMoveCounter();selected=null;renderBoard();
+ document.getElementById("message").textContent=tr("restarted");sfx("undo");
+});
+document.getElementById("titleBtn").addEventListener("click",()=>{sfx("ui");renderTitle()});
+document.getElementById("clearTitleBtn").addEventListener("click",()=>{document.getElementById("clearOverlay").classList.remove("show");renderTitle()});
+document.getElementById("nextBtn").addEventListener("click",()=>{document.getElementById("clearOverlay").classList.remove("show");startStage(currentNo+1)});
+document.getElementById("completeTitleBtn").addEventListener("click",renderTitle);
+document.getElementById("resetProgress").addEventListener("click",()=>{
+ if(confirm(tr("resetConfirm"))){saveProgress({unlocked:part*25-24,cleared:[]},true);if(!ok[part])alert("リセットの保存を確認できませんでした");renderTitle()}
+});
+applyLanguage();renderTitle();
+</script>
+</body></html>
